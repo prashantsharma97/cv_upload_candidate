@@ -1,5 +1,56 @@
+import Auth from '../models/authModel.js';
 import Users from '../models/userModel.js';
+import { hashPassword, comparePassword, } from '../models/authModel.js';
+import jwt from 'jsonwebtoken';
 import fs from "fs";
+
+const secretKey = process.env.JWT_SECRET || 'your_jwt_secret_key';
+
+const registerUser = async (req, res) => {
+    try {
+        const { name, email, password } = req.body;
+        if (!name || !email || !password) {
+            return res.status(400).json({ message: "All fields are required" });
+        }
+
+        const existingUser = await Auth.findOne({ email });
+
+        if (existingUser) {
+            return res.status(409).json({
+                message: "User already exists"
+            });
+        }
+
+        const passwordHash = await hashPassword(password);
+        const newUser = new Auth({ name, email, password: passwordHash });
+        const token = jwt.sign({ id: newUser._id }, secretKey, { expiresIn: '1d' });
+        await newUser.save();
+        res.status(201).json({ message: "User created successfully", user: newUser, token });
+    } catch (error) {
+        res.status(500).json({ message: "Error creating user", error });
+    }
+};
+
+const loginUser = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+        if (!email || !password) {
+            return res.status(400).json({ message: "All fields are required" });
+        }
+        const users = await Auth.findOne({ email });
+        if (!users) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        const isMatch = await comparePassword(password, users.password);
+        if (!isMatch) {
+            return res.status(401).json({ message: "Invalid credentials" });
+        }
+        const token = jwt.sign({ id: users._id }, secretKey, { expiresIn: '1d' });
+        res.status(200).json({ message: "Login successful", user: users, token });
+    } catch (error) {
+        res.status(500).json({ message: "Error fetching users", error });
+    }
+}
 
 const createUser = async (req, res) => {
     try {
@@ -67,4 +118,4 @@ const deleteUser = async (req, res) => {
     }
 };
 
-export { getAllUsers, createUser, editUser, deleteUser };
+export { getAllUsers, createUser, editUser, deleteUser, registerUser , loginUser };
