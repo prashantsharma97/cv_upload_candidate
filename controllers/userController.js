@@ -58,7 +58,7 @@ const createUser = async (req, res) => {
         const pdf = req.file ? req.file.path.replace(/\\/g, "/") : null;
 
         if (!name || !email || !phone_number || !job_title || !city || !pdf) {
-            if (pdf) fs.unlinkSync(pdf);
+            if (pdf) fs.unlinkSync(pdf); // cleanup uploaded file if other fields are missing
             return res.status(400).json({ message: "All fields are required" });
         }
 
